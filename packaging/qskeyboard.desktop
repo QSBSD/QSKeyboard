@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=QSKeyboard
+Comment=On-screen keyboard for X11
+Exec=QSKeyboard
+Type=Application
+Categories=Utility;Accessibility;

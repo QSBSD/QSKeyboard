@@ -5,7 +5,7 @@
 
   Экранная клавиатура для X11
 
-  [![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-blue.svg)](./LICENSE)
+  [![License: BSD 2-Clause](https://img.shields.io/badge/License-BSD%202--Clause-AB2B28.svg)](./LICENSE)
 
   [![Русский](https://img.shields.io/badge/lang-Русский-blue)](README.md)
   [![English](https://img.shields.io/badge/lang-English-lightgrey)](README.en.md)
