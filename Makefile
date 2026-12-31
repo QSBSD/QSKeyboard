@@ -5,16 +5,17 @@ QSK_CFLAGS!=	pkg-config --cflags ${PKGS}
 QSK_LIBS!=	pkg-config --libs ${PKGS}
 PROG=		QSKeyboard
 PREFIX?=	/usr/local
-OBJS=		main.o xsend.o altab.o hotkey.o touch.o layout.o actions.o window.o \
-		lang/lang.o lang/en.o lang/ru.o
+OBJS=		src/main.o src/xsend.o src/altab.o src/hotkey.o src/touch.o \
+		src/layout.o src/actions.o src/window.o \
+		src/lang/lang.o src/lang/en.o src/lang/ru.o
 
 ${PROG}: ${OBJS}
 	${CC} ${CFLAGS} -o ${PROG} ${OBJS} ${QSK_LIBS}
 
 .c.o:
-	${CC} ${CFLAGS} ${QSK_CFLAGS} -I. -c $< -o $@
+	${CC} ${CFLAGS} ${QSK_CFLAGS} -Isrc -c $< -o $@
 
-${OBJS}: qsk.h
+${OBJS}: src/qsk.h
 
 clean:
 	rm -f ${PROG} ${OBJS}

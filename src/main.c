@@ -106,6 +106,5 @@ main(int argc, char **argv)
 	g_unix_signal_add(SIGHUP, sig_quit, NULL);
 
 	gtk_main();
-	alt_release();
 	return 0;
 }

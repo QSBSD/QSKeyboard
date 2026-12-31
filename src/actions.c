@@ -63,6 +63,8 @@ combo_cb(gpointer data)
 static KeySym
 handle_token(const char *t)
 {
+	const struct special *s;
+
 	if (strcmp(t, "@at") != 0)
 		alt_release();
 	if (strncmp(t, "@c:", 3) == 0) {
@@ -81,20 +83,12 @@ handle_token(const char *t)
 		}
 		return NoSymbol;
 	}
-	if (strcmp(t, "@bksp") == 0) {
-		send_special(XK_BackSpace);
-		return XK_BackSpace;
-	} else if (strcmp(t, "@left") == 0) {
-		send_special(XK_Left);
-		return XK_Left;
-	} else if (strcmp(t, "@right") == 0) {
-		send_special(XK_Right);
-		return XK_Right;
-	} else if (strcmp(t, "@enter") == 0) {
-		send_special(XK_Return);
-	} else if (strcmp(t, "@tab") == 0) {
-		send_special(XK_Tab);
-	} else if (strcmp(t, "@at") == 0) {
+	s = find_special(t);
+	if (s != NULL && s->ks != NoSymbol) {
+		send_special(s->ks);
+		return s->repeat ? s->ks : NoSymbol;
+	}
+	if (strcmp(t, "@at") == 0) {
 		send_alt_tab();
 	} else if (strcmp(t, "@hk") == 0) {
 		hk_mode = TRUE;
@@ -102,8 +96,6 @@ handle_token(const char *t)
 	} else if (strcmp(t, "@back") == 0) {
 		hk_mode = FALSE;
 		g_idle_add(rebuild_idle, NULL);
-	} else if (strcmp(t, "@space") == 0) {
-		send_special(XK_space);
 	} else if (strcmp(t, "@shift") == 0) {
 		shifted = !shifted;
 		g_idle_add(rebuild_idle, NULL);
@@ -138,12 +130,6 @@ key_down(GtkWidget *w)
 		repeat_start(rep);
 }
 
-static void
-key_up(GtkWidget *w)
-{
-	repeat_stop();
-}
-
 gboolean
 on_touch(GtkWidget *w, GdkEvent *ev, gpointer data)
 {
@@ -153,7 +139,7 @@ on_touch(GtkWidget *w, GdkEvent *ev, gpointer data)
 		return TRUE;
 	case GDK_TOUCH_END:
 	case GDK_TOUCH_CANCEL:
-		key_up(w);
+		repeat_stop();
 		return TRUE;
 	default:
 		return FALSE;
@@ -166,6 +152,6 @@ on_button(GtkWidget *w, GdkEventButton *ev, gpointer data)
 	if (ev->type == GDK_BUTTON_PRESS)
 		key_down(w);
 	else if (ev->type == GDK_BUTTON_RELEASE)
-		key_up(w);
+		repeat_stop();
 	return TRUE;
 }

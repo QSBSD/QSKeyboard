@@ -3,15 +3,16 @@
 #include "qsk.h"
 
 #include <X11/extensions/XInput2.h>
+#include <string.h>
 
 #define TAP_MAX_US	(400 * 1000)	/* a tap lasts at most this long */
 #define TAP_GAP_US	(500 * 1000)	/* max pause between the two taps */
 #define OUTSIDE_MS	60		/* pointer settles after a touch */
 #define STALE_US	(5 * G_USEC_PER_SEC)	/* lost touch-end events */
-#define X_TICK_MS	100
 #define MAXTOUCH	10
 
 static guint outside_id;
+static signed char direct[256];	/* by device: 0 unknown, 1 yes, -1 no */
 
 static struct {
 	int dev;
@@ -40,6 +41,16 @@ is_direct_touch(int deviceid)
 	}
 	XIFreeDeviceInfo(info);
 	return r;
+}
+
+static gboolean
+is_direct_cached(int id)
+{
+	if (id < 0 || id >= 256)
+		return is_direct_touch(id);
+	if (direct[id] == 0)
+		direct[id] = is_direct_touch(id) ? 1 : -1;
+	return direct[id] == 1;
 }
 
 /* A touch or click landed outside the keyboard: hide it. */
@@ -149,7 +160,7 @@ process_x_events(void)
 			continue;
 		re = ev.xcookie.data;
 		if (ev.xcookie.evtype == XI_RawTouchBegin) {
-			if (is_direct_touch(re->sourceid)) {
+			if (is_direct_cached(re->sourceid)) {
 				touch_add(re->sourceid, re->detail);
 				check_outside_soon();
 			}
@@ -159,20 +170,29 @@ process_x_events(void)
 			/* real mouse clicks only, not touch emulation */
 			if (!(re->flags & XIPointerEmulated))
 				check_outside_soon();
+		} else if (ev.xcookie.evtype == XI_HierarchyChanged) {
+			memset(direct, 0, sizeof(direct));
 		}
 		XFreeEventData(xd, &ev.xcookie);
 	}
 }
 
+/* Xlib may already hold events read during a round trip: ask XPending. */
 static gboolean
-x_watch_cb(GIOChannel *src, GIOCondition cond, gpointer data)
+x_prepare(GSource *s, gint *timeout)
 {
-	process_x_events();
-	return TRUE;
+	*timeout = -1;
+	return XPending(xd) > 0;
 }
 
 static gboolean
-x_tick(gpointer data)
+x_check(GSource *s)
+{
+	return XPending(xd) > 0;
+}
+
+static gboolean
+x_dispatch(GSource *s, GSourceFunc cb, gpointer data)
 {
 	process_x_events();
 	return G_SOURCE_CONTINUE;
@@ -184,7 +204,8 @@ touch_init(void)
 {
 	unsigned char bits[XIMaskLen(XI_LASTEVENT)] = { 0 };
 	XIEventMask mask;
-	GIOChannel *ch;
+	static GSourceFuncs funcs = { x_prepare, x_check, x_dispatch, NULL };
+	GSource *src;
 
 	mask.deviceid = XIAllDevices;
 	mask.mask_len = sizeof(bits);
@@ -192,10 +213,12 @@ touch_init(void)
 	XISetMask(bits, XI_RawTouchBegin);
 	XISetMask(bits, XI_RawTouchEnd);
 	XISetMask(bits, XI_RawButtonPress);
+	XISetMask(bits, XI_HierarchyChanged);
 	XISelectEvents(xd, DefaultRootWindow(xd), &mask, 1);
 	XFlush(xd);
 
-	ch = g_io_channel_unix_new(ConnectionNumber(xd));
-	g_io_add_watch(ch, G_IO_IN, x_watch_cb, NULL);
-	g_timeout_add(X_TICK_MS, x_tick, NULL);
+	src = g_source_new(&funcs, sizeof(GSource));
+	g_source_add_unix_fd(src, ConnectionNumber(xd), G_IO_IN);
+	g_source_attach(src, NULL);
+	g_source_unref(src);
 }

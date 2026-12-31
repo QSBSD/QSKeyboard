@@ -45,6 +45,13 @@ extern const struct lang *const langs[];	/* in !lang cycling order */
 extern const int nlangs;
 
 /* layout.c: key widgets */
+struct special {
+	const char *tok, *label;	/* label NULL: next language */
+	double weight;			/* width, in normal keys */
+	KeySym ks;			/* key to send, or NoSymbol */
+	gboolean repeat;
+};
+const struct special *find_special(const char *t);
 extern int layout;		/* index in langs[] */
 extern gboolean shifted;
 extern gboolean hk_mode;	/* hotkey layout is shown */

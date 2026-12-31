@@ -17,53 +17,55 @@ is_special(const char *t)
 	return t[0] == '@' && t[1] != '\0';
 }
 
+static const struct special specials[] = {
+	{ "@bksp",  "Bksp",         2,         XK_BackSpace, TRUE },
+	{ "@left",  "\xe2\x86\x90", 1.5,       XK_Left,      TRUE },
+	{ "@right", "\xe2\x86\x92", 1.5,       XK_Right,     TRUE },
+	{ "@enter", "Enter",        2,         XK_Return,    FALSE },
+	{ "@tab",   "Tab",          1.5,       XK_Tab,       FALSE },
+	{ "@space", "",             5,         XK_space,     FALSE },
+	{ "@shift", "Shift",        2,         NoSymbol,     FALSE },
+	{ "@at",    "!AT",          1,         NoSymbol,     FALSE },
+	{ "@hk",    "!HK",          1,         NoSymbol,     FALSE },
+	{ "@back",  "ABC",          HK_WEIGHT, NoSymbol,     FALSE },
+	{ "@lang",  NULL,           1.5,       NoSymbol,     FALSE },
+	{ "@quit",  "Close",        1.5,       NoSymbol,     FALSE },
+};
+
+const struct special *
+find_special(const char *t)
+{
+	size_t i;
+
+	for (i = 0; i < G_N_ELEMENTS(specials); i++)
+		if (strcmp(t, specials[i].tok) == 0)
+			return &specials[i];
+	return NULL;
+}
+
 static double
 key_weight(const char *t)
 {
-	if (strncmp(t, "@c:", 3) == 0 || strcmp(t, "@back") == 0)
+	const struct special *s = find_special(t);
+
+	if (g_str_has_prefix(t, "@c:"))
 		return HK_WEIGHT;
-	if (strcmp(t, "@space") == 0)
-		return 5;
-	if (strcmp(t, "@bksp") == 0 || strcmp(t, "@enter") == 0 ||
-	    strcmp(t, "@shift") == 0)
-		return 2;
-	if (strcmp(t, "@at") == 0 || strcmp(t, "@hk") == 0)
-		return 1;
-	if (is_special(t))
-		return 1.5;
-	return 1;
+	return s != NULL ? s->weight : 1;
 }
 
 static const char *
 key_label(const char *t)
 {
-	if (strncmp(t, "@c:", 3) == 0)
+	const struct special *s;
+
+	if (g_str_has_prefix(t, "@c:"))
 		return t + 3;
-	if (strcmp(t, "@back") == 0)
-		return "ABC";
 	if (!is_special(t))
 		return t;
-	if (strcmp(t, "@bksp") == 0)
-		return "Bksp";
-	if (strcmp(t, "@enter") == 0)
-		return "Enter";
-	if (strcmp(t, "@shift") == 0)
-		return "Shift";
-	if (strcmp(t, "@tab") == 0)
-		return "Tab";
-	if (strcmp(t, "@at") == 0)
-		return "!AT";
-	if (strcmp(t, "@hk") == 0)
-		return "!HK";
-	if (strcmp(t, "@left") == 0)
-		return "\xe2\x86\x90";
-	if (strcmp(t, "@right") == 0)
-		return "\xe2\x86\x92";
-	if (strcmp(t, "@quit") == 0)
-		return "Close";
-	if (strcmp(t, "@lang") == 0)
-		return langs[(layout + 1) % nlangs]->label;
-	return "";	/* space */
+	s = find_special(t);
+	if (s == NULL)
+		return "";
+	return s->label != NULL ? s->label : langs[(layout + 1) % nlangs]->label;
 }
 
 static void

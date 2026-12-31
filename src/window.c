@@ -7,7 +7,7 @@
 #define FOCUS_POLL_MS	200
 
 GtkWidget *win, *kb_box;
-int unit = 80;			/* width of a normal key, pixels */
+int unit;			/* width of a normal key, pixels */
 
 static guint focus_id;
 static Window shown_focus;	/* input focus when the keyboard was shown */
@@ -23,13 +23,15 @@ focus_poll(gpointer data)
 	return G_SOURCE_CONTINUE;
 }
 
+static void load_css(void);
+
 static void
 place_window(void)
 {
 	GdkDisplay *d = gdk_display_get_default();
 	GdkMonitor *m = gdk_display_get_primary_monitor(d);
 	GdkRectangle g;
-	int h;
+	int h, old_unit = unit;
 
 	if (m == NULL)
 		m = gdk_display_get_monitor(d, 0);
@@ -41,19 +43,17 @@ place_window(void)
 	gtk_widget_set_size_request(win, g.width, h);
 	gtk_window_resize(GTK_WINDOW(win), g.width, h);
 	gtk_window_move(GTK_WINDOW(win), g.x, g.y + g.height - h);
+	/* resolution changed: resize the keys and the font */
+	if (unit != old_unit) {
+		load_css();
+		build_keys();
+	}
 }
 
 void
 set_visible(gboolean v)
 {
 	repeat_stop();
-	if (!v) {
-		alt_release();
-		if (hk_mode) {
-			hk_mode = FALSE;
-			g_idle_add(rebuild_idle, NULL);
-		}
-	}
 	if (v) {
 		shown_focus = current_focus();
 		place_window();
@@ -64,6 +64,11 @@ set_visible(gboolean v)
 			focus_id = g_timeout_add(FOCUS_POLL_MS, focus_poll,
 			    NULL);
 	} else {
+		alt_release();
+		if (hk_mode) {
+			hk_mode = FALSE;
+			g_idle_add(rebuild_idle, NULL);
+		}
 		gtk_widget_hide(win);
 		if (focus_id != 0) {
 			g_source_remove(focus_id);
@@ -76,7 +81,7 @@ static void
 load_css(void)
 {
 	char css[1024];
-	GtkCssProvider *p = gtk_css_provider_new();
+	static GtkCssProvider *p;
 
 	snprintf(css, sizeof(css),
 	    "window { background: #000000; }"
@@ -89,10 +94,14 @@ load_css(void)
 	    " transition: none; animation: none; }"
 	    "button.shift-on { border-color: #ffffff; }",
 	    (int)(unit * 0.38));
+	if (p == NULL) {
+		p = gtk_css_provider_new();
+		gtk_style_context_add_provider_for_screen(
+		    gdk_screen_get_default(), GTK_STYLE_PROVIDER(p),
+		    GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	}
+	/* replaces the previous rules */
 	gtk_css_provider_load_from_data(p, css, -1, NULL);
-	gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),
-	    GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-	g_object_unref(p);
 }
 
 /* Create the (hidden) window and fill it with keys. */
@@ -106,7 +115,5 @@ window_init(void)
 	kb_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
 	gtk_box_set_homogeneous(GTK_BOX(kb_box), TRUE);
 	gtk_container_add(GTK_CONTAINER(win), kb_box);
-	place_window();
-	load_css();
-	build_keys();
+	place_window();	/* also loads the CSS and builds the keys */
 }
